@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../models/custody_model.dart';
 import '../models/evidence_model.dart';
+import '../providers/auth_provider.dart';
 import '../providers/custody_provider.dart';
 import '../providers/evidence_provider.dart';
 import '../theme/app_theme.dart';
@@ -8,8 +10,9 @@ import '../widgets/custody_timeline.dart';
 import '../widgets/evidence_card.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/info_row.dart';
-import 'transfer_evidence_screen.dart';
+import '../widgets/reject_dialog.dart';
 import 'evidence_qr_screen.dart';
+import 'transfer_evidence_screen.dart';
 
 class EvidenceDetailScreen extends StatefulWidget {
   final EvidenceModel evidence;
@@ -30,6 +33,11 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
     Future.microtask(
           () => context.read<CustodyProvider>().loadLogs(evidence.id),
     );
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _delete() async {
@@ -60,6 +68,33 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
         .deleteEvidence(evidence.id, evidence.caseId);
     if (!mounted) return;
     if (ok) Navigator.pop(context);
+  }
+
+  Future<void> _accept(CustodyModel pending) async {
+    final custody = context.read<CustodyProvider>();
+    final ok = await custody.respond(log: pending, accept: true);
+    _showMessage(ok
+        ? 'Transfer accepted. You are now the holder.'
+        : custody.errorMessage ?? 'Something went wrong');
+  }
+
+  Future<void> _reject(CustodyModel pending) async {
+    final note = await askRejectReason(context);
+    if (note == null) return;
+    if (!mounted) return;
+    final custody = context.read<CustodyProvider>();
+    final ok = await custody.respond(log: pending, accept: false, note: note);
+    _showMessage(ok
+        ? 'Transfer rejected.'
+        : custody.errorMessage ?? 'Something went wrong');
+  }
+
+  Future<void> _cancel(CustodyModel pending) async {
+    final custody = context.read<CustodyProvider>();
+    final ok = await custody.cancelTransfer(pending);
+    _showMessage(ok
+        ? 'Transfer request cancelled.'
+        : custody.errorMessage ?? 'Something went wrong');
   }
 
   Widget _photo() {
@@ -113,7 +148,7 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
   }
 
   // "Abhi kis ke paas hai" wala card
-  Widget _holderCard(String holder) {
+  Widget _holderCard(String holder, bool iAmHolder) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -132,9 +167,9 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Current holder',
-                  style: TextStyle(color: AppColors.beige, fontSize: 12),
+                Text(
+                  iAmHolder ? 'Current holder (you)' : 'Current holder',
+                  style: const TextStyle(color: AppColors.beige, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -148,6 +183,85 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // Pending transfer ka peela card
+  Widget _pendingCard(
+      CustodyModel p, {
+        required bool iAmReceiver,
+        required bool iAmSender,
+      }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4DB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD98E04), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.hourglass_top, color: Color(0xFFD98E04)),
+              SizedBox(width: 8),
+              Text(
+                'Transfer pending',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.darkBlue,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${p.fromUser}  →  ${p.toUser}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          Text('Reason: ${p.reason}'),
+          const SizedBox(height: 12),
+          if (iAmReceiver)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _reject(p),
+                    icon: const Icon(Icons.close, color: Colors.red),
+                    label: const Text('Reject',
+                        style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _accept(p),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      backgroundColor: const Color(0xFF2E7D32),
+                    ),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Accept'),
+                  ),
+                ),
+              ],
+            )
+          else if (iAmSender)
+            TextButton.icon(
+              onPressed: () => _cancel(p),
+              icon: const Icon(Icons.undo),
+              label: const Text('Cancel request'),
+            )
+          else
+            Text(
+              'Waiting for ${p.toUser} to respond',
+              style: const TextStyle(color: Colors.grey),
+            ),
         ],
       ),
     );
@@ -196,7 +310,18 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final custody = context.watch<CustodyProvider>();
-    final holder = custody.currentHolder(evidence.collectorName);
+    final myId = context.read<AuthProvider>().currentUser?.id;
+
+    final holderName = custody.currentHolderName(evidence);
+    final holderId = custody.currentHolderId(evidence);
+    final pending = custody.pendingLog;
+
+    final iAmHolder = myId != null && holderId == myId;
+    final iAmReceiver = pending != null && pending.toUserId == myId;
+    final iAmSender = pending != null && pending.fromUserId == myId;
+
+    // Transfer sirf holder bhej sake, aur jab koi Pending na ho
+    final canTransfer = iAmHolder && pending == null && !custody.isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -218,27 +343,33 @@ class _EvidenceDetailScreenState extends State<EvidenceDetailScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: canTransfer
+          ? FloatingActionButton.extended(
         backgroundColor: AppColors.gold,
         foregroundColor: AppColors.darkBlue,
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => TransferEvidenceScreen(
-              evidenceId: evidence.id,
-              currentHolder: holder,
-            ),
+            builder: (_) => TransferEvidenceScreen(evidence: evidence),
           ),
         ),
         icon: const Icon(Icons.swap_horiz),
         label: const Text('Transfer Evidence'),
-      ),
+      )
+          : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
           _photo(),
           const SizedBox(height: 16),
-          if (!custody.isLoading) FadeSlide(ms: 400, child: _holderCard(holder)),
+          if (!custody.isLoading)
+            FadeSlide(ms: 400, child: _holderCard(holderName, iAmHolder)),
+          if (!custody.isLoading && pending != null)
+            _pendingCard(
+              pending,
+              iAmReceiver: iAmReceiver,
+              iAmSender: iAmSender,
+            ),
           FadeSlide(
             ms: 500,
             child: InfoRow(

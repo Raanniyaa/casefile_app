@@ -1,18 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../models/evidence_model.dart';
+import '../models/user_model.dart';
+import '../providers/auth_provider.dart';
 import '../providers/custody_provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fade_slide.dart';
 
 class TransferEvidenceScreen extends StatefulWidget {
-  final String evidenceId;
-  final String currentHolder;
+  final EvidenceModel evidence;
 
-  const TransferEvidenceScreen({
-    super.key,
-    required this.evidenceId,
-    required this.currentHolder,
-  });
+  const TransferEvidenceScreen({super.key, required this.evidence});
 
   @override
   State<TransferEvidenceScreen> createState() => _TransferEvidenceScreenState();
@@ -20,26 +19,40 @@ class TransferEvidenceScreen extends StatefulWidget {
 
 class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
   final formKey = GlobalKey<FormState>();
-  final toCtrl = TextEditingController();
   final reasonCtrl = TextEditingController();
+  UserModel? selected;
   bool saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Screen khulte hi users ki list laao
+    Future.microtask(() => context.read<UserProvider>().loadUsers());
+  }
+
+  @override
   void dispose() {
-    toCtrl.dispose();
     reasonCtrl.dispose();
     super.dispose();
   }
 
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _save() async {
+    if (selected == null) {
+      _showMessage('Please choose who will receive the evidence');
+      return;
+    }
     if (!formKey.currentState!.validate()) return;
     setState(() => saving = true);
 
     final provider = context.read<CustodyProvider>();
-    final ok = await provider.addTransfer(
-      evidenceId: widget.evidenceId,
-      fromUser: widget.currentHolder,
-      toUser: toCtrl.text.trim(),
+    final ok = await provider.requestTransfer(
+      evidence: widget.evidence,
+      toUser: selected!,
       reason: reasonCtrl.text.trim(),
     );
 
@@ -49,14 +62,84 @@ class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
     if (ok) {
       Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(provider.errorMessage ?? 'Something went wrong')),
+      _showMessage(provider.errorMessage ?? 'Something went wrong');
+    }
+  }
+
+  // Ek user ka card
+  Widget _userTile(UserModel u) {
+    final isSelected = selected?.id == u.id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        onTap: () => setState(() => selected = u),
+        tileColor: isSelected ? AppColors.royalBlue : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: AppColors.beige, width: 2),
+        ),
+        leading: CircleAvatar(
+          backgroundColor: isSelected ? Colors.white : AppColors.royalBlue,
+          child: Text(
+            u.name[0].toUpperCase(),
+            style: TextStyle(
+              color: isSelected ? AppColors.royalBlue : Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        title: Text(
+          u.name,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : AppColors.darkBlue,
+          ),
+        ),
+        subtitle: Text(
+          u.email,
+          style: TextStyle(color: isSelected ? Colors.white70 : Colors.grey),
+        ),
+        trailing: isSelected
+            ? const Icon(Icons.check_circle, color: AppColors.gold)
+            : null,
+      ),
+    );
+  }
+
+  Widget _usersList() {
+    final provider = context.watch<UserProvider>();
+    final myId = context.read<AuthProvider>().currentUser?.id;
+    final others = provider.users.where((u) => u.id != myId).toList();
+
+    if (provider.isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
+
+    if (others.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.beige, width: 2),
+        ),
+        child: const Text(
+          'No other users yet. Ask a teammate to sign up in the app first.',
+        ),
+      );
+    }
+
+    return Column(children: others.map(_userTile).toList());
   }
 
   @override
   Widget build(BuildContext context) {
+    final custody = context.watch<CustodyProvider>();
+    final holder = custody.currentHolderName(widget.evidence);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Transfer Evidence')),
       body: SingleChildScrollView(
@@ -92,7 +175,7 @@ class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.currentHolder,
+                              holder,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -112,21 +195,21 @@ class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
               ),
               const SizedBox(height: 8),
               FadeSlide(
-                ms: 700,
-                child: TextFormField(
-                  controller: toCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Transfer to (name)',
-                    prefixIcon: Icon(Icons.person_add_alt_1_outlined),
+                ms: 650,
+                child: const Text(
+                  'Send to',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkBlue,
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Enter who receives the evidence'
-                      : null,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              FadeSlide(ms: 800, child: _usersList()),
+              const SizedBox(height: 12),
               FadeSlide(
-                ms: 900,
+                ms: 950,
                 child: TextFormField(
                   controller: reasonCtrl,
                   maxLines: 3,
@@ -140,9 +223,17 @@ class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
                       : null,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 12),
               FadeSlide(
-                ms: 1100,
+                ms: 1050,
+                child: const Text(
+                  'The evidence stays with you until the receiver accepts.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 20),
+              FadeSlide(
+                ms: 1150,
                 child: ElevatedButton(
                   onPressed: saving ? null : _save,
                   child: saving
@@ -154,7 +245,7 @@ class _TransferEvidenceScreenState extends State<TransferEvidenceScreen> {
                       strokeWidth: 2,
                     ),
                   )
-                      : const Text('Confirm Transfer',
+                      : const Text('Send Transfer Request',
                       style: TextStyle(fontSize: 17)),
                 ),
               ),

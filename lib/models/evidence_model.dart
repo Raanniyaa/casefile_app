@@ -4,6 +4,7 @@ class EvidenceModel {
   final String type;
   final String description;
   final String? photoUrl;
+  final String? collectedBy;
   final String collectorName;
   final DateTime createdAt;
 
@@ -13,6 +14,7 @@ class EvidenceModel {
     required this.type,
     required this.description,
     required this.photoUrl,
+    required this.collectedBy,
     required this.collectorName,
     required this.createdAt,
   });
@@ -37,6 +39,7 @@ class EvidenceModel {
       type: json['type'] ?? 'Other',
       description: json['description'] ?? '',
       photoUrl: json['photo_url'],
+      collectedBy: json['collected_by'],
       collectorName: (user is Map ? user['name'] : null) ?? 'Unknown',
       createdAt: DateTime.parse(json['created_at']),
     );

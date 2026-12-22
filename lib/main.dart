@@ -6,6 +6,7 @@ import 'providers/auth_provider.dart';
 import 'providers/case_provider.dart';
 import 'providers/custody_provider.dart';
 import 'providers/evidence_provider.dart';
+import 'providers/user_provider.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -22,6 +23,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => CaseProvider()),
         ChangeNotifierProvider(create: (_) => EvidenceProvider()),
         ChangeNotifierProvider(create: (_) => CustodyProvider()),
+        ChangeNotifierProvider(create: (_) => UserProvider()),
       ],
       child: const CasefileApp(),
     ),

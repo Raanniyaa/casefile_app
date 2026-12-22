@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/case_provider.dart';
+import '../providers/custody_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/case_card.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/status_chip.dart';
 import 'add_edit_case_screen.dart';
 import 'case_detail_screen.dart';
+import 'inbox_screen.dart';
 import 'login_screen.dart';
 import 'qr_scanner_screen.dart';
 
@@ -25,8 +27,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Screen khulte hi cases load karo
-    Future.microtask(() => context.read<CaseProvider>().loadCases());
+    // Screen khulte hi cases aur inbox load karo
+    Future.microtask(() {
+      context.read<CaseProvider>().loadCases();
+      context.read<CustodyProvider>().loadInbox();
+    });
   }
 
   @override
@@ -201,11 +206,30 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CaseProvider>();
+    final pendingCount = context.watch<CustodyProvider>().pendingCount;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Cases'),
         actions: [
+          // Transfer requests ka inbox (badge ke saath)
+          IconButton(
+            tooltip: 'Transfer requests',
+            icon: Badge(
+              isLabelVisible: pendingCount > 0,
+              label: Text('$pendingCount'),
+              child: const Icon(Icons.inbox_outlined),
+            ),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const InboxScreen()),
+              );
+              if (!mounted) return;
+              context.read<CustodyProvider>().loadInbox();
+            },
+          ),
+          // QR scan
           IconButton(
             tooltip: 'Scan evidence QR',
             icon: const Icon(Icons.qr_code_scanner),
@@ -214,6 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
               MaterialPageRoute(builder: (_) => const QrScannerScreen()),
             ),
           ),
+          // Logout
           IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
         ],
       ),

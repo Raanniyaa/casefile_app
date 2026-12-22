@@ -11,6 +11,8 @@ class _TimelineItem {
   final IconData icon;
   final Color color;
   final Color iconColor;
+  final String? badge;
+  final String? extra;
 
   _TimelineItem({
     required this.title,
@@ -19,6 +21,8 @@ class _TimelineItem {
     required this.icon,
     required this.color,
     required this.iconColor,
+    this.badge,
+    this.extra,
   });
 }
 
@@ -33,6 +37,50 @@ class CustodyTimeline extends StatelessWidget {
     required this.collectedDate,
     required this.logs,
   });
+
+  static const Color _green = Color(0xFF2E7D32);
+  static const Color _red = Color(0xFFC62828);
+  static const Color _orange = Color(0xFFD98E04);
+
+  // Ek transfer ko timeline ki line mein badlo
+  _TimelineItem _itemFor(CustodyModel l) {
+    Color color;
+    IconData icon;
+    String badge;
+
+    if (l.isAccepted) {
+      color = _green;
+      icon = Icons.check;
+      badge = 'Accepted';
+    } else if (l.isRejected) {
+      color = _red;
+      icon = Icons.close;
+      badge = 'Rejected';
+    } else {
+      color = _orange;
+      icon = Icons.hourglass_top;
+      badge = 'Pending';
+    }
+
+    String? extra;
+    if (l.isRejected && (l.responseNote ?? '').isNotEmpty) {
+      extra = 'Rejected because: ${l.responseNote}';
+    }
+
+    final answered =
+    l.respondedAt == null ? '' : '\nAnswered on ${l.respondedText}';
+
+    return _TimelineItem(
+      title: '${l.fromUser}  →  ${l.toUser}',
+      subtitle: l.reason.isEmpty ? 'No reason given' : l.reason,
+      date: 'Requested on ${l.dateText}$answered',
+      icon: icon,
+      color: color,
+      iconColor: Colors.white,
+      badge: badge,
+      extra: extra,
+    );
+  }
 
   Widget _row(int index, _TimelineItem item, bool isLast) {
     return FadeSlide(
@@ -81,8 +129,34 @@ class CustodyTimeline extends StatelessWidget {
                         color: AppColors.darkBlue,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    if (item.badge != null) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: item.color,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          item.badge!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
                     Text(item.subtitle),
+                    if (item.extra != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        item.extra!,
+                        style: const TextStyle(color: _red),
+                      ),
+                    ],
                     const SizedBox(height: 2),
                     Text(
                       item.date,
@@ -109,16 +183,7 @@ class CustodyTimeline extends StatelessWidget {
         color: AppColors.gold,
         iconColor: AppColors.darkBlue,
       ),
-      ...logs.map(
-            (l) => _TimelineItem(
-          title: '${l.fromUser}  →  ${l.toUser}',
-          subtitle: l.reason.isEmpty ? 'No reason given' : l.reason,
-          date: l.dateText,
-          icon: Icons.swap_horiz,
-          color: AppColors.royalBlue,
-          iconColor: Colors.white,
-        ),
-      ),
+      ...logs.map(_itemFor),
     ];
 
     return Column(
