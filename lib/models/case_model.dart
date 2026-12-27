@@ -4,6 +4,7 @@ class CaseModel {
   final String description;
   final String location;
   final String status;
+  final String category;
   final double? latitude;
   final double? longitude;
   final DateTime createdAt;
@@ -14,10 +15,26 @@ class CaseModel {
     required this.description,
     required this.location,
     required this.status,
+    required this.category,
     required this.latitude,
     required this.longitude,
     required this.createdAt,
   });
+
+  // Jurm ki qismein (default options)
+  static const List<String> categories = [
+    'Murder',
+    'Robbery',
+    'Theft',
+    'Assault',
+    'Kidnapping',
+    'Fraud',
+    'Cyber Crime',
+    'Drugs',
+    'Arson',
+    'Harassment',
+    'Other',
+  ];
 
   // Supabase se aayi row ko CaseModel banata hai
   factory CaseModel.fromJson(Map<String, dynamic> json) {
@@ -27,6 +44,7 @@ class CaseModel {
       description: json['description'] ?? '',
       location: json['location'] ?? '',
       status: json['status'] ?? 'Open',
+      category: json['category'] ?? 'Other',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       createdAt: DateTime.parse(json['created_at']),

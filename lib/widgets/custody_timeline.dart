@@ -107,7 +107,7 @@ class CustodyTimeline extends StatelessWidget {
                     Expanded(
                       child: Container(
                         width: 3,
-                        color: const Color(0xFFB7C3E8),
+                        color: const Color(0xFFBFB49A),
                       ),
                     ),
                 ],
