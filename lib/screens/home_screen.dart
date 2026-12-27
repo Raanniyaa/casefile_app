@@ -11,6 +11,7 @@ import 'add_edit_case_screen.dart';
 import 'case_detail_screen.dart';
 import 'inbox_screen.dart';
 import 'login_screen.dart';
+import 'map_screen.dart';
 import 'qr_scanner_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -212,6 +213,15 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('My Cases'),
         actions: [
+          // Saare cases ka nakshe
+          IconButton(
+            tooltip: 'Cases map',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MapScreen()),
+            ),
+          ),
           // Transfer requests ka inbox (badge ke saath)
           IconButton(
             tooltip: 'Transfer requests',

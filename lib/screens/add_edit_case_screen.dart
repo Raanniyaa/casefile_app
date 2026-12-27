@@ -1,4 +1,5 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/case_model.dart';
@@ -6,6 +7,7 @@ import '../providers/case_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/status_chip.dart';
+import 'pick_location_screen.dart';
 
 class AddEditCaseScreen extends StatefulWidget {
   final CaseModel? existing; // null = naya case
@@ -59,6 +61,13 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  // Agar location likhi nahi to coordinates hi bhar do
+  void _fillLocationText(double lat, double lng) {
+    if (locationCtrl.text.trim().isEmpty) {
+      locationCtrl.text = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+    }
+  }
+
   // Phone ki GPS location lo
   Future<void> _getLocation() async {
     setState(() => locating = true);
@@ -91,18 +100,32 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
         latitude = position.latitude;
         longitude = position.longitude;
       });
-
-      // Agar location likhi nahi to coordinates hi bhar do
-      if (locationCtrl.text.trim().isEmpty) {
-        locationCtrl.text =
-        '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
-      }
+      _fillLocationText(position.latitude, position.longitude);
     } catch (e) {
       debugPrint('getLocation error: $e');
       _showMessage('Could not get your location. Please try again.');
     } finally {
       if (mounted) setState(() => locating = false);
     }
+  }
+
+  // Nakshe par jagah chuno
+  Future<void> _pickOnMap() async {
+    final start = (latitude != null && longitude != null)
+        ? LatLng(latitude!, longitude!)
+        : null;
+
+    final result = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(builder: (_) => PickLocationScreen(initial: start)),
+    );
+
+    if (result == null || !mounted) return;
+    setState(() {
+      latitude = result.latitude;
+      longitude = result.longitude;
+    });
+    _fillLocationText(result.latitude, result.longitude);
   }
 
   Future<void> _save() async {
@@ -138,9 +161,7 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     if (ok) {
       Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(provider.errorMessage ?? 'Something went wrong')),
-      );
+      _showMessage(provider.errorMessage ?? 'Something went wrong');
     }
   }
 
@@ -187,16 +208,30 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
               style: TextStyle(color: Colors.grey),
             ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: locating ? null : _getLocation,
-            icon: locating
-                ? const SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-                : const Icon(Icons.gps_fixed),
-            label: Text(locating ? 'Getting location...' : 'Use my current location'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: locating ? null : _getLocation,
+                  icon: locating
+                      ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                      : const Icon(Icons.gps_fixed),
+                  label: Text(locating ? 'Locating...' : 'My location'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickOnMap,
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Pick on map'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

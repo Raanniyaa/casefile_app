@@ -4,6 +4,7 @@ import '../models/case_model.dart';
 import '../providers/case_provider.dart';
 import '../providers/evidence_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/case_mini_map.dart';
 import '../widgets/evidence_card.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/info_row.dart';
@@ -181,6 +182,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
+          // Case ka naam wala neela card
           FadeSlide(
             ms: 500,
             child: Container(
@@ -211,6 +213,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          // Status
           FadeSlide(
             ms: 650,
             child: Row(
@@ -224,6 +227,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          // Description
           FadeSlide(
             ms: 800,
             child: InfoRow(
@@ -234,6 +238,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                   : item.description,
             ),
           ),
+          // Location
           FadeSlide(
             ms: 950,
             child: InfoRow(
@@ -242,6 +247,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
               value: item.location.isEmpty ? 'No location' : item.location,
             ),
           ),
+          // GPS coordinates aur chhota nakshe (sirf jab GPS save ho)
           if (item.hasGps)
             FadeSlide(
               ms: 1025,
@@ -251,6 +257,16 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
                 value: item.gpsText,
               ),
             ),
+          if (item.hasGps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CaseMiniMap(
+                latitude: item.latitude!,
+                longitude: item.longitude!,
+                color: StatusChip.colorFor(item.status),
+              ),
+            ),
+          // Created on
           FadeSlide(
             ms: 1100,
             child: InfoRow(
@@ -260,6 +276,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          // Evidence ki list
           ..._evidenceSection(ev),
         ],
       ),
