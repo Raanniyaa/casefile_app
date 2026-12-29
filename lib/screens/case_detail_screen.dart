@@ -5,6 +5,7 @@ import '../providers/case_provider.dart';
 import '../providers/evidence_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/case_mini_map.dart';
+import '../widgets/category_tag.dart';
 import '../widgets/evidence_card.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/info_row.dart';
@@ -182,7 +183,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
-          // Case ka naam wala neela card
+          // Case ka naam wala card
           FadeSlide(
             ms: 500,
             child: Container(
@@ -213,16 +214,20 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Status
+          // Status aur category
           FadeSlide(
             ms: 650,
-            child: Row(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
               children: [
                 const Text(
-                  'Status:  ',
+                  'Status:',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 StatusChip(status: item.status),
+                CategoryTag(category: item.category),
               ],
             ),
           ),
@@ -243,7 +248,7 @@ class _CaseDetailScreenState extends State<CaseDetailScreen> {
             ms: 950,
             child: InfoRow(
               icon: Icons.location_on_outlined,
-              label: 'Location',
+              label: item.hasGps ? 'Location' : 'Address',
               value: item.location.isEmpty ? 'No location' : item.location,
             ),
           ),

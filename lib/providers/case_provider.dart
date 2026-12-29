@@ -9,20 +9,24 @@ class CaseProvider extends ChangeNotifier {
   bool isLoading = false;
   String? errorMessage;
 
-  // Search aur filter
+  // Search aur filters
   String searchQuery = '';
   String statusFilter = 'All';
+  String categoryFilter = 'All';
 
-  // Wo cases jo search aur filter se match karte hain
+  // Wo cases jo search aur filters se match karte hain
   List<CaseModel> get filteredCases {
     final q = searchQuery.toLowerCase();
     return cases.where((c) {
       final matchSearch = q.isEmpty ||
           c.title.toLowerCase().contains(q) ||
           c.description.toLowerCase().contains(q) ||
-          c.location.toLowerCase().contains(q);
+          c.location.toLowerCase().contains(q) ||
+          c.category.toLowerCase().contains(q);
       final matchStatus = statusFilter == 'All' || c.status == statusFilter;
-      return matchSearch && matchStatus;
+      final matchCategory =
+          categoryFilter == 'All' || c.category == categoryFilter;
+      return matchSearch && matchStatus && matchCategory;
     }).toList();
   }
 
@@ -33,6 +37,11 @@ class CaseProvider extends ChangeNotifier {
 
   void setStatusFilter(String value) {
     statusFilter = value;
+    notifyListeners();
+  }
+
+  void setCategoryFilter(String value) {
+    categoryFilter = value;
     notifyListeners();
   }
 
@@ -61,6 +70,7 @@ class CaseProvider extends ChangeNotifier {
     required String description,
     required String location,
     required String status,
+    required String category,
     double? latitude,
     double? longitude,
   }) async {
@@ -70,6 +80,7 @@ class CaseProvider extends ChangeNotifier {
         'description': description,
         'location': location,
         'status': status,
+        'category': category,
         'latitude': latitude,
         'longitude': longitude,
         'created_by': _client.auth.currentUser!.id,
@@ -91,6 +102,7 @@ class CaseProvider extends ChangeNotifier {
     required String description,
     required String location,
     required String status,
+    required String category,
     double? latitude,
     double? longitude,
   }) async {
@@ -100,6 +112,7 @@ class CaseProvider extends ChangeNotifier {
         'description': description,
         'location': location,
         'status': status,
+        'category': category,
         'latitude': latitude,
         'longitude': longitude,
       }).eq('id', id);

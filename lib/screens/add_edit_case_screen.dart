@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/case_model.dart';
 import '../providers/case_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/category_tag.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/status_chip.dart';
 import 'pick_location_screen.dart';
@@ -22,10 +23,15 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
   final formKey = GlobalKey<FormState>();
   final titleCtrl = TextEditingController();
   final descCtrl = TextEditingController();
-  final locationCtrl = TextEditingController();
+  final placeCtrl = TextEditingController(); // GPS mode: jagah ka naam
+  final addressCtrl = TextEditingController(); // Address mode: poora pata
   final statuses = ['Open', 'Under Investigation', 'Closed'];
   String status = 'Open';
+  String categoryText = '';
   bool saving = false;
+
+  // 'gps' ya 'address'
+  String locationMode = 'gps';
 
   // GPS
   double? latitude;
@@ -41,10 +47,19 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     if (c != null) {
       titleCtrl.text = c.title;
       descCtrl.text = c.description;
-      locationCtrl.text = c.location;
       status = c.status;
+      categoryText = c.category;
       latitude = c.latitude;
       longitude = c.longitude;
+
+      // GPS wala case GPS mode mein, sirf likhi hui jagah wala address mode mein
+      if (c.hasGps || c.location.isEmpty) {
+        locationMode = 'gps';
+        placeCtrl.text = c.location;
+      } else {
+        locationMode = 'address';
+        addressCtrl.text = c.location;
+      }
     }
   }
 
@@ -52,7 +67,8 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
   void dispose() {
     titleCtrl.dispose();
     descCtrl.dispose();
-    locationCtrl.dispose();
+    placeCtrl.dispose();
+    addressCtrl.dispose();
     super.dispose();
   }
 
@@ -61,10 +77,19 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  // Agar location likhi nahi to coordinates hi bhar do
-  void _fillLocationText(double lat, double lng) {
-    if (locationCtrl.text.trim().isEmpty) {
-      locationCtrl.text = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+  // Likhe hue lafz ko list ki category se milao (chhote/bare letters ka farq nahi)
+  String? _matchCategory(String? text) {
+    final t = (text ?? '').trim().toLowerCase();
+    for (final c in CaseModel.categories) {
+      if (c.toLowerCase() == t) return c;
+    }
+    return null;
+  }
+
+  // Agar jagah likhi nahi to coordinates hi bhar do
+  void _fillPlaceText(double lat, double lng) {
+    if (placeCtrl.text.trim().isEmpty) {
+      placeCtrl.text = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
     }
   }
 
@@ -100,7 +125,7 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
         latitude = position.latitude;
         longitude = position.longitude;
       });
-      _fillLocationText(position.latitude, position.longitude);
+      _fillPlaceText(position.latitude, position.longitude);
     } catch (e) {
       debugPrint('getLocation error: $e');
       _showMessage('Could not get your location. Please try again.');
@@ -125,12 +150,16 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
       latitude = result.latitude;
       longitude = result.longitude;
     });
-    _fillLocationText(result.latitude, result.longitude);
+    _fillPlaceText(result.latitude, result.longitude);
   }
 
   Future<void> _save() async {
     if (!formKey.currentState!.validate()) return;
     setState(() => saving = true);
+
+    final isAddress = locationMode == 'address';
+    final location = (isAddress ? addressCtrl.text : placeCtrl.text).trim();
+    final category = _matchCategory(categoryText) ?? 'Other';
 
     final provider = context.read<CaseProvider>();
     bool ok;
@@ -139,19 +168,21 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
         id: widget.existing!.id,
         title: titleCtrl.text.trim(),
         description: descCtrl.text.trim(),
-        location: locationCtrl.text.trim(),
+        location: location,
         status: status,
-        latitude: latitude,
-        longitude: longitude,
+        category: category,
+        latitude: isAddress ? null : latitude,
+        longitude: isAddress ? null : longitude,
       );
     } else {
       ok = await provider.addCase(
         title: titleCtrl.text.trim(),
         description: descCtrl.text.trim(),
-        location: locationCtrl.text.trim(),
+        location: location,
         status: status,
-        latitude: latitude,
-        longitude: longitude,
+        category: category,
+        latitude: isAddress ? null : latitude,
+        longitude: isAddress ? null : longitude,
       );
     }
 
@@ -163,6 +194,73 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     } else {
       _showMessage(provider.errorMessage ?? 'Something went wrong');
     }
+  }
+
+  // Crime category ka box: tap karte hi list, likhne par list chhoti
+  Widget _categoryField() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Autocomplete<String>(
+          initialValue: TextEditingValue(text: categoryText),
+          optionsBuilder: (TextEditingValue value) {
+            final q = value.text.trim().toLowerCase();
+            if (q.isEmpty) return CaseModel.categories;
+            return CaseModel.categories.where((c) => c.toLowerCase().contains(q));
+          },
+          onSelected: (value) => setState(() => categoryText = value),
+          fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+            return TextFormField(
+              controller: controller,
+              focusNode: focusNode,
+              onChanged: (v) => setState(() => categoryText = v),
+              decoration: InputDecoration(
+                labelText: 'Crime category',
+                hintText: 'Tap to see options, or start typing',
+                prefixIcon: Icon(
+                  CategoryTag.iconFor(_matchCategory(categoryText) ?? 'Other'),
+                ),
+                suffixIcon: const Icon(Icons.arrow_drop_down),
+              ),
+              validator: (v) => _matchCategory(v) == null
+                  ? 'Choose a category from the list'
+                  : null,
+            );
+          },
+          optionsViewBuilder: (context, onSelected, options) {
+            return Align(
+              alignment: Alignment.topLeft,
+              child: Material(
+                elevation: 6,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: constraints.maxWidth,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options.elementAt(index);
+                        return ListTile(
+                          leading: Icon(
+                            CategoryTag.iconFor(option),
+                            color: AppColors.royalBlue,
+                          ),
+                          title: Text(option),
+                          onTap: () => onSelected(option),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   // GPS wala dabba
@@ -238,6 +336,83 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
     );
   }
 
+  // Location ka hissa: GPS ya Address
+  Widget _locationSection() {
+    final isGps = locationMode == 'gps';
+
+    Widget modeChip(String mode, String label, IconData icon) {
+      final selected = locationMode == mode;
+      return ChoiceChip(
+        avatar: Icon(
+          icon,
+          size: 18,
+          color: selected ? Colors.white : AppColors.royalBlue,
+        ),
+        label: Text(label),
+        selected: selected,
+        selectedColor: AppColors.royalBlue,
+        showCheckmark: false,
+        labelStyle: TextStyle(
+          color: selected ? Colors.white : AppColors.textDark,
+        ),
+        onSelected: (_) => setState(() => locationMode = mode),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Location',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.darkBlue,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            modeChip('gps', 'GPS / Map', Icons.gps_fixed),
+            modeChip('address', 'Address', Icons.home_outlined),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (isGps) ...[
+          TextFormField(
+            controller: placeCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Place name (optional)',
+              prefixIcon: Icon(Icons.location_on_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _gpsBox(),
+        ] else ...[
+          TextFormField(
+            controller: addressCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Complete address',
+              hintText: 'House / street, area or sector, city, province',
+              alignLabelWithHint: true,
+              prefixIcon: Icon(Icons.home_outlined),
+            ),
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? 'Enter the complete address'
+                : null,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'GPS coordinates are not saved when you use an address, so this case will not appear on the map.',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -262,8 +437,10 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              FadeSlide(ms: 650, child: _categoryField()),
+              const SizedBox(height: 16),
               FadeSlide(
-                ms: 700,
+                ms: 800,
                 child: TextFormField(
                   controller: descCtrl,
                   maxLines: 4,
@@ -274,19 +451,8 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              FadeSlide(
-                ms: 900,
-                child: TextFormField(
-                  controller: locationCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Location',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              FadeSlide(ms: 1000, child: _gpsBox()),
+              const SizedBox(height: 20),
+              FadeSlide(ms: 950, child: _locationSection()),
               const SizedBox(height: 20),
               FadeSlide(
                 ms: 1100,
@@ -322,7 +488,7 @@ class _AddEditCaseScreenState extends State<AddEditCaseScreen> {
               ),
               const SizedBox(height: 30),
               FadeSlide(
-                ms: 1300,
+                ms: 1250,
                 child: ElevatedButton(
                   onPressed: saving ? null : _save,
                   child: saving

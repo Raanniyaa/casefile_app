@@ -5,8 +5,14 @@ import '../theme/app_theme.dart';
 class CrimeTape extends StatelessWidget {
   final double angle;
   final bool fromLeft;
+  final bool thin;
 
-  const CrimeTape({super.key, this.angle = -0.06, this.fromLeft = true});
+  const CrimeTape({
+    super.key,
+    this.angle = -0.06,
+    this.fromLeft = true,
+    this.thin = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,26 +27,26 @@ class CrimeTape extends StatelessWidget {
         child: child,
       ),
       child: SizedBox(
-        height: 40,
+        height: thin ? 28 : 40,
         child: OverflowBox(
           maxWidth: width * 1.5,
           child: Transform.rotate(
             angle: angle,
             child: Container(
               width: width * 1.5,
-              height: 34,
+              height: thin ? 22 : 34,
               color: AppColors.gold,
               alignment: Alignment.center,
-              child: const Text(
-                'CRIME SCENE  •  DO NOT CROSS  •  CRIME SCENE  •  DO NOT CROSS  •  CRIME SCENE  •  DO NOT CROSS',
+              child: Text(
+                'CRIME SCENE  •  DO NOT CROSS  •  CRIME SCENE  •  DO NOT CROSS  •  CRIME SCENE  •  DO NOT CROSS  •  CRIME SCENE  •  DO NOT CROSS',
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.clip,
                 style: TextStyle(
                   color: AppColors.darkBlue,
-                  fontSize: 14,
+                  fontSize: thin ? 11 : 14,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
+                  letterSpacing: thin ? 1.5 : 2,
                 ),
               ),
             ),

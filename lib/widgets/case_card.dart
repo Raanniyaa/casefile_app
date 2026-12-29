@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/case_model.dart';
 import '../theme/app_theme.dart';
+import 'category_tag.dart';
 import 'status_chip.dart';
 
 class CaseCard extends StatelessWidget {
@@ -43,6 +44,8 @@ class CaseCard extends StatelessWidget {
                   StatusChip(status: caseItem.status),
                 ],
               ),
+              const SizedBox(height: 8),
+              CategoryTag(category: caseItem.category),
               const SizedBox(height: 8),
               Text(
                 caseItem.description.isEmpty

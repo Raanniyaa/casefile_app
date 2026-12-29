@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../models/case_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/case_provider.dart';
 import '../providers/custody_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/case_card.dart';
+import '../widgets/category_tag.dart';
+import '../widgets/crime_tape.dart';
 import '../widgets/fade_slide.dart';
 import '../widgets/status_chip.dart';
 import 'add_edit_case_screen.dart';
@@ -23,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final searchCtrl = TextEditingController();
-  final filters = ['All', 'Open', 'Under Investigation', 'Closed'];
+  final statusFilters = ['All', 'Open', 'Under Investigation', 'Closed'];
 
   @override
   void initState() {
@@ -54,12 +57,12 @@ class _HomeScreenState extends State<HomeScreen> {
   // Search bar
   Widget _searchBar(CaseProvider provider) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
       child: TextField(
         controller: searchCtrl,
         onChanged: provider.setSearch,
         decoration: InputDecoration(
-          hintText: 'Search by title, description or location',
+          hintText: 'Search by title, category, description or location',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: searchCtrl.text.isEmpty
               ? null
@@ -75,19 +78,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Filter chips
-  Widget _filterChips(CaseProvider provider) {
+  // Status ke filter chips
+  Widget _statusChips(CaseProvider provider) {
     return SizedBox(
-      height: 52,
+      height: 46,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: filters.map((f) {
+        children: statusFilters.map((f) {
           final selected = provider.statusFilter == f;
           final color =
           f == 'All' ? AppColors.royalBlue : StatusChip.colorFor(f);
           return Padding(
-            padding: const EdgeInsets.all(5),
+            padding: const EdgeInsets.all(4),
             child: ChoiceChip(
               label: Text(f),
               selected: selected,
@@ -99,6 +102,41 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontWeight: FontWeight.w600,
               ),
               onSelected: (_) => provider.setStatusFilter(f),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // Jurm ki category ke filter chips
+  Widget _categoryChips(CaseProvider provider) {
+    final all = ['All', ...CaseModel.categories];
+    return SizedBox(
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: all.map((c) {
+          final selected = provider.categoryFilter == c;
+          return Padding(
+            padding: const EdgeInsets.all(4),
+            child: ChoiceChip(
+              avatar: Icon(
+                c == 'All' ? Icons.apps : CategoryTag.iconFor(c),
+                size: 16,
+                color: selected ? AppColors.gold : AppColors.royalBlue,
+              ),
+              label: Text(c == 'All' ? 'All crimes' : c),
+              selected: selected,
+              selectedColor: AppColors.darkBlue,
+              showCheckmark: false,
+              backgroundColor: Colors.white,
+              labelStyle: TextStyle(
+                color: selected ? Colors.white : AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+              onSelected: (_) => provider.setCategoryFilter(c),
             ),
           );
         }).toList(),
@@ -264,8 +302,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Column(
         children: [
+          // Patla crime tape
+          const CrimeTape(angle: -0.02, thin: true),
           _searchBar(provider),
-          _filterChips(provider),
+          _statusChips(provider),
+          _categoryChips(provider),
           Expanded(child: _buildBody(provider)),
         ],
       ),

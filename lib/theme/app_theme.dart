@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+// Naam purane hain, lekin rang ab noir wale hain:
+// royalBlue = crimson lal, darkBlue = kala, gold = tape ka peela,
+// lightBeige = manila folder ka kaghaz.
 class AppColors {
   static const royalBlue = Color(0xFFA61B1F); // khoon jaisa gehra lal
   static const darkBlue = Color(0xFF111114); // noir kala
@@ -12,7 +15,8 @@ class AppColors {
 class AppTheme {
   static ThemeData get theme => ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: AppColors.lightBeige,
+    // Transparent: peeche NoirBackground nazar aata hai
+    scaffoldBackgroundColor: Colors.transparent,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.royalBlue,
       primary: AppColors.royalBlue,

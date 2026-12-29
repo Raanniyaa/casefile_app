@@ -9,6 +9,7 @@ import 'providers/evidence_provider.dart';
 import 'providers/user_provider.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/noir_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,9 @@ class CasefileApp extends StatelessWidget {
       title: 'Casefile',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
+      // Noir background har screen ke peeche
+      builder: (context, child) =>
+          NoirBackground(child: child ?? const SizedBox.shrink()),
       home: const SplashScreen(),
     );
   }
